@@ -20,6 +20,8 @@ python run_backtest.py          # about 15s, writes everything to results/
 >
 > **Since 2022 (fresh start, harder test):** see [SINCE_2022.md](SINCE_2022.md). Most single ETH option strategies failed to beat T-bills (4.1 %/yr). ETH-only P4-S1 made 8.5 %/yr with a -7.6 % max drawdown. The multi-asset version made 10.3 %/yr with a -4.8 % max drawdown.
 
+> **Implied vs realized vol:** see [IV_VS_RV.md](IV_VS_RV.md). 45-day, 16-25 delta ETH IV from real option trades, compared with the vol that followed.
+
 ## Strategy rules as implemented
 
 | Step | Rule (default) | Where it comes from |
