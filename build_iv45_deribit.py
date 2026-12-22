@@ -31,8 +31,8 @@ def implied_forward(px, K, sd, call):
     return K * np.exp((lo + hi) / 2)
 
 
-def smile(ad, iv):
-    """IV at each target delta: line in |delta|, two rounds of outlier trimming."""
+def smile_line(ad, iv):
+    """(slope, intercept) of IV on |delta|, with two rounds of outlier trimming."""
     keep = np.ones(len(ad), bool)
     for _ in range(3):
         if keep.sum() < MIN_TRADES or np.ptp(ad[keep]) < 0.05:
@@ -42,10 +42,11 @@ def smile(ad, iv):
         keep = res <= 4 * 1.4826 * np.median(res[keep]) + 0.25
     if ad[keep].min() > 0.20 or ad[keep].max() < 0.20:   # must straddle the band centre
         return None
-    return np.polyval(b, DELTAS)
+    return b
 
 
-def one_day(path):
+def otm_trades(path):
+    """One day's trades with forward basis, expiry and |delta| (0.08-0.38 only)."""
     d = pd.read_csv(path)
     if d.empty:
         return None
@@ -61,12 +62,20 @@ def one_day(path):
     F = d.index_price * d.groupby("exp").basis.transform("median")
     d1 = np.log(F / K) / sd + sd / 2
     d["ad"] = np.where(call, ndtr(d1), ndtr(-d1))
-    d = d[d.ad.between(0.08, 0.38)]
+    d["K"] = K
+    return d[d.ad.between(0.08, 0.38)]
+
+
+def one_day(path):
+    d = otm_trades(path)
+    if d is None:
+        return None
     day = pd.Timestamp(Path(path).name[:10])
     rows, cnt, basis = {}, {}, {}
     for (e, c), g in d.groupby(["exp", "call"]):
-        s = smile(g.ad.to_numpy(), g.iv.to_numpy())
-        if s is not None:
+        line = smile_line(g.ad.to_numpy(), g.iv.to_numpy())
+        if line is not None:
+            s = np.polyval(line, DELTAS)
             dte = (e - day) / pd.Timedelta(days=1) - 0.5   # mid-day
             for x, v in zip(DELTAS, s):
                 rows.setdefault(dte, {})[f"{'call' if c else 'put'}{round(x*100)}_iv"] = v
