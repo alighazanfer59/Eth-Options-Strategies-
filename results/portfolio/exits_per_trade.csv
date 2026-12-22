@@ -1,0 +1,4 @@
+exit,pop_pct,avg_pnl,pct_of_credit,std,cvar5,worst,avg_days,avg_pnl_iv_tercile_1,avg_pnl_iv_tercile_2,avg_pnl_iv_tercile_3,avg_pnl_cap_25,avg_pnl_cap_30,avg_pnl_cap_35,avg_pnl_cap_40,avg_pnl_cap_50
+Hold,56.0,-77.4,-70.0,245.7,-688.1,-1067.5,45.4,-171.9,-49.2,-11.0,-132.7,-39.0,-40.3,39.6,3.1
+21 DTE,62.6,-25.4,-23.0,147.3,-485.6,-724.7,24.4,-89.3,-20.2,33.3,-70.9,-5.7,20.5,42.0,28.6
+50% profit,78.9,-27.6,-24.9,194.7,-653.9,-1067.5,25.9,-88.7,-44.6,50.7,-82.8,-26.6,40.8,58.3,35.2
