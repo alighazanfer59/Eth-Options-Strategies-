@@ -25,6 +25,8 @@ python run_backtest.py          # about 15s, writes everything to results/
 > **45-day 16-delta strangle P/L:** see [STRANGLE_45D.md](STRANGLE_45D.md). Held to expiry on real Deribit contracts, Nov 2024 - Oct 2026: 56 % profitable, average -$77 per ETH.
 >
 > **With the book's risk rules:** see [PORTFOLIO_RULES.md](PORTFOLIO_RULES.md). 25-50 % margin scaled by IV, 7 % per position, early exits. Smaller losses, still not profitable; the losses come from low-IV entries.
+>
+> **Low-IV rule tested on BTC:** see [LOW_IV_RULE_BTC.md](LOW_IV_RULE_BTC.md). "Sell nothing in low IV", fixed on ETH beforehand, also worked on BTC, over the same two years.
 
 ## Strategy rules as implemented
 

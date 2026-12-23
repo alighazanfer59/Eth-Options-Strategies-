@@ -1,0 +1,8 @@
+,value
+factor,2.0
+pre_test_losses,299.0
+pre_test_cover_book,59.5
+test_cover_book,72.5
+test_cover_eth,100.0
+bpr_book_pct_spot,11.9
+bpr_eth_pct_spot,26.8
