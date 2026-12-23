@@ -23,10 +23,11 @@ import pandas as pd
 from scipy.special import ndtr, ndtri
 from scipy.stats import skew
 
+from asset import ASSET, DELIVERY, IV_DERIBIT, results
 from build_iv45_deribit import otm_trades, smile_line
 
 warnings.filterwarnings("ignore", message="obj.round has no effect")
-API, OUT, DAY = "https://www.deribit.com/api/v2/public/", Path("results/strangle"), pd.Timedelta(days=1)
+API, OUT, DAY = "https://www.deribit.com/api/v2/public/", results("strangle"), pd.Timedelta(days=1)
 DTE_LO, DTE_HI, TARGET, DELTA, BLOCK = 30, 60, 45, 0.16, 45
 
 
@@ -36,11 +37,11 @@ def api(host, q):
 
 
 def deliveries():
-    f = Path("data/ETH_delivery_deribit.csv")
+    f = Path(DELIVERY)
     if not f.exists():
         rows = []
         for off in range(0, 800, 100):
-            rows += api(API, f"get_delivery_prices?index_name=eth_usd&count=100&offset={off}")["data"]
+            rows += api(API, f"get_delivery_prices?index_name={ASSET.lower()}_usd&count=100&offset={off}")["data"]
         pd.DataFrame(rows).drop_duplicates("date").sort_values("date").to_csv(f, index=False)
     return pd.read_csv(f, parse_dates=["date"]).set_index("date").delivery_price
 
@@ -48,7 +49,7 @@ def deliveries():
 def listings(folder):
     f = Path(folder) / "instruments.csv"
     if not f.exists():
-        r = api("https://history.deribit.com/api/v2/public/", "get_instruments?currency=ETH&kind=option&expired=true")
+        r = api("https://history.deribit.com/api/v2/public/", f"get_instruments?currency={ASSET}&kind=option&expired=true")
         pd.DataFrame(r)[["instrument_name", "strike", "option_type", "expiration_timestamp",
                          "creation_timestamp"]].to_csv(f, index=False)
     d = pd.read_csv(f)
@@ -125,7 +126,7 @@ def stats(name, pnl, credit, spot):
 
 def constant_45(dlv_close):
     """Cross-check: exact 45-day, exact 16-delta strikes from the constant-maturity IV file, no costs."""
-    c = pd.read_csv("data/options/ETH_IV45_16_25d_deribit.csv", parse_dates=["date"]).set_index("date")
+    c = pd.read_csv(IV_DERIBIT, parse_dates=["date"]).set_index("date")
     d = c.join(dlv_close.rename("S"), how="inner")
     d["end"] = dlv_close.shift(-TARGET, freq=None).reindex(d.index)
     d = d.dropna(subset=["end"])
@@ -156,7 +157,7 @@ def figure(t):
     for k, c, l in ((m, blue, "Profit"), (~m, orange, "Loss")):
         b.scatter(t.index[k], t.pnl[k], s=16, color=c, label=l, edgecolor="white", lw=.3)
     b.axhline(0, color="#999999", lw=1)
-    b.set_title("P/L by entry date, USD per 1 ETH strangle", loc="left", weight="bold")
+    b.set_title(f"P/L by entry date, USD per 1 {ASSET} strangle", loc="left", weight="bold")
     b.set_ylabel("P/L after costs, USD")
     b.legend(frameon=False, loc="lower right", ncol=2)
     for ax in (a, b):

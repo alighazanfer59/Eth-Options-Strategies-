@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 from scipy.special import ndtr
 
+from asset import IV_DERIBIT
+
 TARGET, DELTAS, MIN_TRADES = 45.0, (0.16, 0.20, 0.25), 5
 YEAR_MS = 365 * 86_400_000
 
@@ -105,6 +107,6 @@ if __name__ == "__main__":
     df["band_iv"] = df[["put_band_iv", "call_band_iv"]].mean(axis=1)
     num = df.select_dtypes("number").columns
     df[num] = df[num].round(4)
-    df.to_csv("data/options/ETH_IV45_16_25d_deribit.csv", index=False)
+    df.to_csv(IV_DERIBIT, index=False)
     print(len(files), "files ->", len(df), "days")
     print(df[num].describe().T[["mean", "min", "50%", "max"]].round(3).to_string())

@@ -1,4 +1,4 @@
-"""Download every ETH option trade (price, IV, index) from Deribit's public history API.
+"""Download every option trade of one asset (ASSET=ETH by default, or BTC) (price, IV, index) from Deribit's public history API.
 
 One gzipped CSV per UTC day; finished days are skipped, so it can be re-run to resume.
 As of Dec 2026 the API serves nothing before late November 2024.
@@ -15,6 +15,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+from asset import ASSET
 
 URL = "https://history.deribit.com/api/v2/public/get_last_trades_by_currency_and_time?"
 COLS = ["trade_id", "timestamp", "instrument_name", "iv", "index_price", "mark_price", "price",
@@ -38,7 +40,7 @@ def fetch_day(d, out):
     start = int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp() * 1000)
     end, seen = start + 86_400_000 - 1, {}
     while True:
-        r = get(currency="ETH", kind="option", start_timestamp=start, end_timestamp=end,
+        r = get(currency=ASSET, kind="option", start_timestamp=start, end_timestamp=end,
                 count=10000, sorting="asc")
         before = len(seen)
         seen.update((t["trade_id"], t) for t in r["trades"])

@@ -20,10 +20,11 @@ import numpy as np
 import pandas as pd
 from scipy.special import ndtr, ndtri
 
+from asset import ASSET, DVOL, IV_DAILY, SPOT, results
 from build_iv45_deribit import otm_trades, smile_line
 from strangle_study import price
 
-OUT, DAY, START = Path("results/portfolio"), pd.Timedelta(days=1), 100_000.0
+OUT, DAY, START = results("portfolio"), pd.Timedelta(days=1), 100_000.0
 HALF_SPREAD = 0.5             # vol points per leg, entry and exit (measured: 0.43 calls, 0.50 puts)
 MAX_POS, MIN_POS, SEEDS = 0.07, 0.01, 100
 SKIP = "Nothing in low IV, else 30-50%"      # exploratory: chosen after seeing the first results
@@ -60,7 +61,7 @@ def bpr(S, Kp, Kc, m=1.0):
 
 def synth(c):
     """Hold-to-expiry P/L of exact 45-day, 16-delta strangles from the constant-maturity IV file, no costs."""
-    S = pd.read_csv("data/ETHUSDT_1d_binance_ext.csv", parse_dates=["date"]).set_index("date").close
+    S = pd.read_csv(SPOT, parse_dates=["date"]).set_index("date").close
     d = c.join(S.rename("S"))
     d["end"] = S.shift(-45).reindex(d.index)
     z, rt = -ndtri(.16), np.sqrt(45 / 365)
@@ -73,7 +74,7 @@ def synth(c):
 
 def calibrate():
     """Scale factor so BPR covers 90 % of losing trades, pre-test data only."""
-    c = pd.read_csv("data/options/ETH_IV45_16_25d_daily.csv", parse_dates=["date"]).set_index("date")
+    c = pd.read_csv(IV_DAILY, parse_dates=["date"]).set_index("date")
     d = synth(c[:pd.Timestamp("2024-11-20") - 45 * DAY])
     L = d.pnl < 0
     cover = lambda m: (-d.pnl[L] <= bpr(d.S, d.Kp, d.Kc, m)[L]).mean()
@@ -182,7 +183,7 @@ def luck(a):
 
 def pre_test(pct_all):
     """Average hold-to-expiry P/L by allocation cap, Mar 2022 - Nov 2024. IV mostly ESTIMATED from DVOL."""
-    c = pd.read_csv("data/options/ETH_IV45_16_25d_daily.csv", parse_dates=["date"]).set_index("date")
+    c = pd.read_csv(IV_DAILY, parse_dates=["date"]).set_index("date")
     d = synth(c[:pd.Timestamp("2024-11-20") - 45 * DAY]).join(pct_all.rename("pct")).dropna(subset=["pct"])
     d["cap"] = np.array(ALLOC)[np.searchsorted(PCT, d.pct.to_numpy(), side="right")]
     g = (d.pnl / d.S * 100).groupby(d.cap)
@@ -197,7 +198,7 @@ def figure(days, curves, target, dvol, factor):
                          "axes.labelcolor": sec, "xtick.color": sec, "ytick.color": sec})
     fig, ax = plt.subplots(3, 1, figsize=(11, 11), sharex=True, height_ratios=[3, 3, 1.4])
     for a, mname, ttl in ((ax[0], "book", "Margin formula exactly as in the book"),
-                          (ax[1], "eth", f"Margin scaled {factor}x to ETH's moves")):
+                          (ax[1], "eth", f"Margin scaled {factor}x to {ASSET}'s moves")):
         for k, c in col.items():
             a.plot(days, curves[(mname, "21 DTE", k)] / 1000, color=c, lw=2, label=k)
         a.axhline(100, color="#999999", lw=1)
@@ -221,7 +222,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor() as ex:
         lines = {x[0]: x[1:] for x in ex.map(day_lines, sorted(Path(sys.argv[1]).glob("*.csv.gz")), chunksize=16) if x}
-    t = pd.read_csv("results/strangle/trades.csv", parse_dates=["date", "expiry"]).set_index("date")
+    t = pd.read_csv(results("strangle") / "trades.csv", parse_dates=["date", "expiry"]).set_index("date")
     last = t.expiry.max().normalize()
     lines = {d: v for d, v in lines.items() if d <= last}
     t["i"] = range(len(t))
@@ -232,7 +233,7 @@ if __name__ == "__main__":
     chk = mid[t.i, t.day_ix] / t.credit
     print("entry mark / entry credit:", chk.describe()[["min", "50%", "max"]].round(4).to_dict())
 
-    dv = pd.read_csv("data/ETH_DVOL_1d_deribit_ext.csv", parse_dates=["date"]).set_index("date").close
+    dv = pd.read_csv(DVOL, parse_dates=["date"]).set_index("date").close
     pct_all = dv.rolling(366).apply(lambda x: (x[:-1] < x[-1]).mean(), raw=True)
     pct = pct_all.reindex(days)
     iv_target = np.array(ALLOC)[np.searchsorted(PCT, pct.to_numpy(), side="right")]
@@ -257,6 +258,8 @@ if __name__ == "__main__":
                      **{f"avg_pnl_cap_{int(c*100)}": g.mean() for c, g in p.groupby(iv_target[t.day_ix])}})
     e = pd.DataFrame(rows).round(1)
     e.to_csv(OUT / "exits_per_trade.csv", index=False)
+    pd.DataFrame({"spot": t.spot, "cap": iv_target[t.day_ix], **{r: t.net - paid for r, (_, paid) in exits.items()}}
+                 ).round(4).to_csv(OUT / "pnl_by_trade.csv")
     print(e.T.to_string(header=False), "\n")
 
     pt = pre_test(pct_all).round(1)
@@ -295,6 +298,6 @@ if __name__ == "__main__":
     p = pd.DataFrame(rows).round(1)
     p.to_csv(OUT / "summary.csv", index=False)
     print(p.to_string(index=False))
-    print("ETH buy & hold:", round((spot[-1] / spot[0] - 1) * 100, 1), "| period", days[0].date(), days[-1].date())
+    print(f"{ASSET} buy & hold:", round((spot[-1] / spot[0] - 1) * 100, 1), "| period", days[0].date(), days[-1].date())
     pd.DataFrame({" | ".join(k): v for k, v in curves.items()}, index=days).assign(iv_cap=iv_target, dvol_pct=pct).round(4).to_csv(OUT / "equity.csv", index_label="date")
     figure(days, curves, iv_target, dv, factor)
