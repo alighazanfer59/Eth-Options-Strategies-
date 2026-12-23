@@ -62,3 +62,8 @@ All 30 combinations, including the other exits, are in `results/portfolio/summar
 * In the last week of a contract, prices use the last available IV curve.
 
 Reproduce: `python portfolio_study.py trades` after `fetch_deribit_trades.py` and `strangle_study.py`.
+
+## IV data
+
+`python iv_bands.py` writes `results/portfolio/iv_by_trade_day.csv` (IV sold, DVOL, IV rank, IV percentile and cap for each of
+the 663 entry days) and `results/portfolio/iv_bands.csv` (summary per band).
