@@ -53,7 +53,13 @@ def smile_iv(b, F, K, T, call):
     return np.maximum(np.polyval(b, ad), 10)
 
 
-def bpr(S, Kp, Kc, m=1.0):
+def bpr(S, Kp, Kc, m=1.0, maintenance=False):
+    """Margin per strangle, on top of the options' own market value.
+    "binance": each leg max(a x S - OTM, b x S), legs added; a, b = 15 %, 10 % initial and 7.5 %, 5 % maintenance.
+    Matches the figures Binance showed for ETH options in Dec 2026; assumed the same for BTC."""
+    if m == "binance":
+        a, b = (.075, .05) if maintenance else (.15, .10)
+        return (np.maximum(a * S - np.maximum(S - Kp, 0), b * S) + np.maximum(a * S - np.maximum(Kc - S, 0), b * S))
     put = np.maximum(.2 * m * S - np.maximum(S - Kp, 0), .1 * m * Kp)
     call = np.maximum(.2 * m * S - np.maximum(Kc - S, 0), .1 * m * Kc)
     return np.maximum(put, call)
@@ -143,7 +149,8 @@ def simulate(t, days, spot, mid, cost, xd, paid, target, m, allowed=None, log=No
         q = np.fromiter(pos.values(), float, len(pos))
         E = cash - (q * mid[i, j]).sum()
         used = (q * bpr(S, Kp[i], Kc[i], m)).sum()
-        if len(i) and used > E:                               # margin call: everything is bought back
+        need = (q * bpr(S, Kp[i], Kc[i], m, maintenance=True)).sum()
+        if len(i) and need > E:                               # margin call: everything is bought back
             cash -= (q * (mid[i, j] + cost[i, j])).sum()
             pos, used, calls, E = {}, 0.0, calls + 1, cash
         if E <= 0:
@@ -275,7 +282,7 @@ if __name__ == "__main__":
     sizing = {"IV-scaled 25-50%": iv_target, same: np.full(len(days), avg),
               SKIP: np.where(iv_target == ALLOC[0], 0, iv_target), "Constant 15%": np.full(len(days), .15), "Constant 65%": np.full(len(days), .65)}
     rows, curves, jobs = [], {}, []
-    for mname, m in (("book", 1.0), ("eth", factor)):
+    for mname, m in (("book", 1.0), ("eth", factor), ("binance", "binance")):
         for r, (xd, paid) in exits.items():
             for k, tg in sizing.items():
                 args = (t, days, spot, mid, cost, xd, paid)

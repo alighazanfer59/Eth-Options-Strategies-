@@ -34,7 +34,7 @@ Median over 100 runs in which a random half of days is unavailable for entry; br
 | *Exploratory:* nothing in low IV, else 30-50 % | +30 % [+14, +45] | -36 % | +12 % [+7, +16] | -15 % |
 
 ETH itself fell 51 % over the period. Idle cash earns nothing here. The chart shows the single run with every day available.
-All 30 combinations, including the other exits, are in `results/portfolio/summary.csv`.
+All combinations, including the other exits, are in `results/portfolio/summary.csv`.
 
 ## Findings
 
@@ -50,6 +50,21 @@ All 30 combinations, including the other exits, are in `results/portfolio/summar
 
 4. **Closing at 21 DTE cut the average loss** from $77 to $25 per strangle and the worst-5 % average from $688 to $486.
    The 50 % profit target won 79 % of trades but still lost $28 on average, because losers ran to expiry.
+
+## With Binance's margin
+
+Each short leg needs max(15 % x index - OTM amount, 10 % x index) plus its market value; maintenance uses 7.5 % / 5 %. Put and call
+are added, with no offset. A 16-delta strangle therefore needs about 20 % of ETH's price plus premium, between the book's 13 % and the
+ETH-scaled 35 %. In this run, everything is closed when maintenance margin exceeds equity. Median return, 21 DTE exit:
+
+| Allocation | ETH | Max drawdown | BTC (same formula assumed) | Max drawdown |
+|---|---|---|---|---|
+| Nothing in low IV, else 30-50 % | +21 % [12, 28] | -25 % | +38 % [33, 42] | -8 % |
+| 25-50 % by IV | -31 % [-37, -19] | -45 % | +5 % [1, 10] | -26 % |
+| Constant, same average | -41 % [-47, -30] | -51 % | -5 % [-9, -1] | -32 % |
+| Constant 65 % | -74 % [-90, -62] | -84 % | -22 % [-34, -7] | -61 % |
+
+The exchange allows far more size than is safe: ETH losses exceed this margin more often than the ETH-scaled one.
 
 ## Limits
 
